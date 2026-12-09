@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <title>FritShield VPN — Setup &amp; Install</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: #0b1120; color: #e2e8f0; padding: 2rem 1rem; display: flex; justify-content: center; }
+    .wrap { width: min(680px, 100%); }
+    .card { background: #111827; border: 1px solid rgba(148,163,184,0.2); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.25rem; box-shadow: 0 16px 40px rgba(0,0,0,0.4); }
+    h1 { margin: 0 0 0.35rem; font-size: 1.5rem; color: #34d399; }
+    h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+    .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; }
+    label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.25rem; }
+    input, select { width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 0.9rem; }
+    .btn-row { display: flex; gap: 0.65rem; flex-wrap: wrap; margin-top: 1rem; }
+    button, .btn { padding: 0.6rem 1rem; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; font-size: 0.88rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem; }
+    .btn-primary { background: #10b981; color: #06281e; }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    pre { background: #0f172a; border: 1px solid #1e293b; padding: 0.85rem; border-radius: 10px; overflow-x: auto; font-size: 0.8rem; color: #cbd5e1; white-space: pre-wrap; }
+    .status { font-size: 0.85rem; color: #38bdf8; margin-top: 0.65rem; min-height: 1.2rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <div>
+          <h1>FritShield VPN</h1>
+          <div class="sub">Zero-tracking WireGuard setup &amp; one-button local controller (runs 100% client-side in your browser).</div>
+        </div>
+        <div class="btn-row" style="margin-top:0;">
+          <button id="install-pwa-btn" class="btn-primary" type="button" style="display:none;">Install App on Device</button>
+          <a class="btn btn-secondary" href="/">&#8592; Fritbjörn Labs</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Configure Your VPN Host Address</h2>
+      <div class="grid">
+        <div>
+          <label for="hub-host">VPN Host Address (IP or Domain)</label>
+          <input id="hub-host" type="text" placeholder="e.g. 203.0.113.10 or vpn.example.com" />
+        </div>
+        <div>
+          <label for="hub-port">WireGuard UDP Port</label>
+          <input id="hub-port" type="number" value="51820" min="1" max="65535" />
+        </div>
+        <div>
+          <label for="hub-pub">Hub WireGuard Public Key</label>
+          <input id="hub-pub" type="text" placeholder="Paste hub public key" />
+        </div>
+        <div>
+          <label for="client-ip">Device Tunnel IP</label>
+          <input id="client-ip" type="text" value="10.88.0.10/24" />
+        </div>
+        <div>
+          <label for="allowed-ips">Routing Mode</label>
+          <select id="allowed-ips">
+            <option value="10.88.0.0/24">Split-Tunnel (VPN Subnet Only — 10.88.0.0/24)</option>
+            <option value="0.0.0.0/0, ::/0">Full-Tunnel (Route All Internet via Hub)</option>
+          </select>
+        </div>
+        <div>
+          <label for="client-priv">Device Private Key (stays in browser)</label>
+          <input id="client-priv" type="text" placeholder="Paste or generate in WireGuard" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="save-btn" class="btn-primary" type="button">Generate Config &amp; Save Locally</button>
+        <button id="download-conf-btn" class="btn-secondary" type="button">Download fritshield.conf</button>
+        <button id="download-env-btn" class="btn-secondary" type="button">Download .env</button>
+      </div>
+      <div id="cfg-status" class="status"></div>
+      <pre id="conf-preview"></pre>
+    </div>
+
+    <div class="card">
+      <h2>2. Install &amp; Run the One-Button TypeScript Controller (Linux / Windows 10)</h2>
+      <p class="sub">Clone the open-source TypeScript controller locally, drop in your downloaded <code>.env</code>, and open <code>http://127.0.0.1:8790/</code> for one-click ON/OFF control:</p>
+      <pre>git clone https://fritbjornlabs.com/repos/fritshield-vpn.git
+cd fritshield-vpn
+npm install &amp;&amp; npm run build &amp;&amp; npm start</pre>
+      <div class="btn-row">
+        <button id="probe-local-btn" class="btn-secondary" type="button">Check Local Controller (127.0.0.1:8790)</button>
+      </div>
+      <div id="local-status" class="status"></div>
+    </div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("install-pwa-btn");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = "inline-flex";
+    });
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = "none";
+    });
+
+    const fields = ["hub-host", "hub-port", "hub-pub", "client-ip", "allowed-ips", "client-priv"];
+    for (const id of fields) {
+      const saved = localStorage.getItem("fsvpn_" + id);
+      if (saved) document.getElementById(id).value = saved;
+    }
+
+    function buildConfig() {
+      const host = (document.getElementById("hub-host").value || "YOUR_VPN_HOST").trim();
+      const port = (document.getElementById("hub-port").value || "51820").trim();
+      const pub = (document.getElementById("hub-pub").value || "YOUR_HUB_PUBLIC_KEY").trim();
+      const cip = (document.getElementById("client-ip").value || "10.88.0.10/24").trim();
+      const allowed = document.getElementById("allowed-ips").value;
+      const priv = (document.getElementById("client-priv").value || "YOUR_DEVICE_PRIVATE_KEY").trim();
+
+      const conf = [
+        "[Interface]",
+        `PrivateKey = ${priv}`,
+        `Address = ${cip}`,
+        "",
+        "[Peer]",
+        `PublicKey = ${pub}`,
+        `Endpoint = ${host}:${port}`,
+        `AllowedIPs = ${allowed}`,
+        "PersistentKeepalive = 25"
+      ].join("\n");
+
+      const env = [
+        "VPN_BIND_HOST=127.0.0.1",
+        "VPN_PORT=8790",
+        "WG_TUNNEL_NAME=fritshield",
+        "WG_CONFIG_PATH=",
+        `HUB_ENDPOINT_HOST=${host}`,
+        `HUB_ENDPOINT_PORT=${port}`,
+        `HUB_PUBLIC_KEY=${pub}`,
+        `CLIENT_ADDRESS=${cip}`,
+        `ALLOWED_IPS=${allowed}`
+      ].join("\n");
+
+      return { conf, env };
+    }
+
+    function refreshPreview() {
+      const { conf } = buildConfig();
+      document.getElementById("conf-preview").textContent = conf;
+    }
+
+    function downloadText(filename, content) {
+      const blob = new Blob([content + "\n"], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("save-btn").addEventListener("click", () => {
+      for (const id of fields) {
+        if (id !== "client-priv") localStorage.setItem("fsvpn_" + id, document.getElementById(id).value);
+      }
+      refreshPreview();
+      document.getElementById("cfg-status").textContent = "Configuration generated and saved in your browser (private key never persisted).";
+    });
+
+    document.getElementById("download-conf-btn").addEventListener("click", () => {
+      downloadText("fritshield.conf", buildConfig().conf);
+    });
+    document.getElementById("download-env-btn").addEventListener("click", () => {
+      downloadText(".env", buildConfig().env);
+    });
+
+    document.getElementById("probe-local-btn").addEventListener("click", async () => {
+      const el = document.getElementById("local-status");
+      el.textContent = "Checking http://127.0.0.1:8790/api/v1/vpn/status ...";
+      try {
+        const r = await fetch("http://127.0.0.1:8790/api/v1/vpn/status");
+        const st = await r.json();
+        el.textContent = `Local controller active (${st.platform}, tunnel=${st.tunnelName}, connected=${st.connected}).`;
+      } catch (_e) {
+        el.textContent = "Local controller not running on 127.0.0.1:8790 yet. Start it locally or import fritshield.conf into WireGuard.";
+      }
+    });
+
+    refreshPreview();
+  </script>
+</body>
+</html>

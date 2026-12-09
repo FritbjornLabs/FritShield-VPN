@@ -69,10 +69,15 @@
         </div>
         <div>
           <label for="client-priv">Device Private Key (stays in browser)</label>
-          <input id="client-priv" type="text" placeholder="Paste or generate in WireGuard" />
+          <input id="client-priv" type="text" placeholder="Click Generate Keypair or paste key" />
+        </div>
+        <div>
+          <label for="client-pub">Device Public Key (add to Hub)</label>
+          <input id="client-pub" type="text" readonly placeholder="Generated with keypair" />
         </div>
       </div>
       <div class="btn-row">
+        <button id="gen-key-btn" class="btn-secondary" type="button">Generate Device Keypair</button>
         <button id="save-btn" class="btn-primary" type="button">Generate Config &amp; Save Locally</button>
         <button id="download-conf-btn" class="btn-secondary" type="button">Download fritshield.conf</button>
         <button id="download-env-btn" class="btn-secondary" type="button">Download .env</button>
@@ -169,6 +174,23 @@ npm install &amp;&amp; npm run build &amp;&amp; npm start</pre>
       a.click();
       URL.revokeObjectURL(url);
     }
+
+    document.getElementById("gen-key-btn").addEventListener("click", async () => {
+      const statusEl = document.getElementById("cfg-status");
+      try {
+        const kp = await crypto.subtle.generateKey({ name: "X25519" }, true, ["deriveBits"]);
+        const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", kp.privateKey));
+        const rawPub = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+        const rawPriv = pkcs8.slice(-32);
+        const toB64 = (u8) => btoa(String.fromCharCode(...u8));
+        document.getElementById("client-priv").value = toB64(rawPriv);
+        document.getElementById("client-pub").value = toB64(rawPub);
+        refreshPreview();
+        statusEl.textContent = "Generated new X25519 WireGuard keypair in-browser. Copy the Device Public Key to your Hub!";
+      } catch (_e) {
+        statusEl.textContent = "Browser WebCrypto X25519 unavailable here — generate keys in the WireGuard app or via `wg genkey`.";
+      }
+    });
 
     document.getElementById("save-btn").addEventListener("click", () => {
       for (const id of fields) {

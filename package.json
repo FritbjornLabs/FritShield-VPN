@@ -1,0 +1,16 @@
+{
+  "name": "fritshield-vpn",
+  "version": "1.0.0",
+  "description": "Cross-platform (Linux & Windows 10) TypeScript one-button WireGuard VPN controller and local loopback Web UI.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "test": "tsc && node --test dist/tests/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.7.0"
+  }
+}

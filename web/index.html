@@ -79,6 +79,7 @@
       <div class="btn-row">
         <button id="gen-key-btn" class="btn-secondary" type="button">Generate Device Keypair</button>
         <button id="save-btn" class="btn-primary" type="button">Generate Config &amp; Save Locally</button>
+        <button id="copy-conf-btn" class="btn-secondary" type="button">Copy Config</button>
         <button id="download-conf-btn" class="btn-secondary" type="button">Download fritshield.conf</button>
         <button id="download-env-btn" class="btn-secondary" type="button">Download .env</button>
       </div>
@@ -125,18 +126,23 @@ npm install &amp;&amp; npm run build &amp;&amp; npm start</pre>
       if (saved) document.getElementById(id).value = saved;
     }
 
+    function cleanHost(raw) {
+      return (raw || "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").replace(/\s+/g, "");
+    }
+
     function buildConfig() {
-      const host = (document.getElementById("hub-host").value || "YOUR_VPN_HOST").trim();
-      const port = (document.getElementById("hub-port").value || "51820").trim();
-      const pub = (document.getElementById("hub-pub").value || "YOUR_HUB_PUBLIC_KEY").trim();
-      const cip = (document.getElementById("client-ip").value || "10.88.0.10/24").trim();
+      const host = cleanHost(document.getElementById("hub-host").value) || "YOUR_VPN_HOST";
+      const port = (document.getElementById("hub-port").value || "51820").trim().replace(/\s+/g, "");
+      const pub = (document.getElementById("hub-pub").value || "YOUR_HUB_PUBLIC_KEY").trim().replace(/\s+/g, "");
+      const cip = (document.getElementById("client-ip").value || "10.88.0.10/24").trim().replace(/\s+/g, "");
       const allowed = document.getElementById("allowed-ips").value;
-      const priv = (document.getElementById("client-priv").value || "YOUR_DEVICE_PRIVATE_KEY").trim();
+      const priv = (document.getElementById("client-priv").value || "YOUR_DEVICE_PRIVATE_KEY").trim().replace(/\s+/g, "");
 
       const conf = [
         "[Interface]",
         `PrivateKey = ${priv}`,
         `Address = ${cip}`,
+        "DNS = 1.1.1.1",
         "",
         "[Peer]",
         `PublicKey = ${pub}`,
@@ -157,7 +163,25 @@ npm install &amp;&amp; npm run build &amp;&amp; npm start</pre>
         `ALLOWED_IPS=${allowed}`
       ].join("\n");
 
-      return { conf, env };
+      return { conf, env, host, pub, priv };
+    }
+
+    function validateBeforeExport(cfg) {
+      const wgKeyRe = /^[A-Za-z0-9+/]{42,43}=$/;
+      const statusEl = document.getElementById("cfg-status");
+      if (!cfg.host || cfg.host === "YOUR_VPN_HOST") {
+        statusEl.textContent = "Please enter your VPN Host Address (IP or domain, no http://).";
+        return false;
+      }
+      if (!wgKeyRe.test(cfg.pub)) {
+        statusEl.textContent = "Hub WireGuard Public Key must be a valid 44-character Base64 key.";
+        return false;
+      }
+      if (!wgKeyRe.test(cfg.priv)) {
+        statusEl.textContent = "Device Private Key must be a valid 44-character Base64 key (tap Generate Device Keypair).";
+        return false;
+      }
+      return true;
     }
 
     function refreshPreview() {
@@ -166,13 +190,15 @@ npm install &amp;&amp; npm run build &amp;&amp; npm start</pre>
     }
 
     function downloadText(filename, content) {
-      const blob = new Blob([content + "\n"], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([content + "\n"], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = filename;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     document.getElementById("gen-key-btn").addEventListener("click", async () => {
@@ -200,11 +226,26 @@ npm install &amp;&amp; npm run build &amp;&amp; npm start</pre>
       document.getElementById("cfg-status").textContent = "Configuration generated and saved in your browser (private key never persisted).";
     });
 
+    document.getElementById("copy-conf-btn").addEventListener("click", async () => {
+      const cfg = buildConfig();
+      if (!validateBeforeExport(cfg)) return;
+      try {
+        await navigator.clipboard.writeText(cfg.conf + "\n");
+        document.getElementById("cfg-status").textContent = "WireGuard config copied to clipboard.";
+      } catch (_e) {
+        document.getElementById("cfg-status").textContent = "Clipboard unavailable — use Download fritshield.conf.";
+      }
+    });
+
     document.getElementById("download-conf-btn").addEventListener("click", () => {
-      downloadText("fritshield.conf", buildConfig().conf);
+      const cfg = buildConfig();
+      if (!validateBeforeExport(cfg)) return;
+      downloadText("fritshield.conf", cfg.conf);
     });
     document.getElementById("download-env-btn").addEventListener("click", () => {
-      downloadText(".env", buildConfig().env);
+      const cfg = buildConfig();
+      if (!validateBeforeExport(cfg)) return;
+      downloadText(".env", cfg.env);
     });
 
     document.getElementById("probe-local-btn").addEventListener("click", async () => {
